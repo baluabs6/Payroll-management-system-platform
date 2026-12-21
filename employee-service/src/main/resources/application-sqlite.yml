@@ -1,0 +1,21 @@
+# TEST ONLY: runs employee-service without MongoDB, Kafka, Config Server or Kubernetes. Combine with dev:  dev,sqlite,seed
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.mongo.MongoAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.mongo.MongoDataAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.mongo.MongoRepositoriesAutoConfiguration
+  cloud:
+    config:
+      enabled: false
+    kubernetes:
+      enabled: false
+    bus:
+      enabled: false
+    vault:
+      enabled: false
+
+# data file; relative paths are resolved from the working directory (the project folder in STS)
+sqlite:
+  employee:
+    path: ${SQLITE_EMPLOYEE_PATH:./data/employee-service.sqlite}

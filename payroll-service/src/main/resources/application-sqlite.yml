@@ -1,0 +1,44 @@
+# TEST ONLY: payroll-service on SQLite, no PostgreSQL / Redis / Kafka / Config Server / Kubernetes. Combine with dev:  dev,sqlite,seed
+sqlite:
+  payroll:
+    path: ${SQLITE_PAYROLL_PATH:./data/payroll-service.sqlite}
+
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisReactiveAutoConfiguration
+  flyway:
+    enabled: false             # the SQLite schema is created by spring.sql.init below
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/sqlite/schema.sql
+  jpa:
+    database-platform: org.hibernate.community.dialect.SQLiteDialect
+    hibernate:
+      ddl-auto: none
+    properties:
+      hibernate:
+        type:
+          preferred_uuid_jdbc_type: CHAR
+          preferred_instant_jdbc_type: TIMESTAMP
+  cloud:
+    config:
+      enabled: false
+    kubernetes:
+      enabled: false
+    bus:
+      enabled: false
+    vault:
+      enabled: false
+
+payroll:
+  outbox:
+    enabled: false             # no Kafka: payslip events stay in the outbox_event table
+
+management:
+  health:
+    binders:
+      enabled: false

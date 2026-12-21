@@ -1,0 +1,3 @@
+# Shared defaults served to every service (application.yml applies to all clients).
+payroll:
+  company: Example Corp

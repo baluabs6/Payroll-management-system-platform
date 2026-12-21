@@ -1,0 +1,11 @@
+# TEST ONLY: starts without Kafka, Config Server, Kubernetes or Vault. Combine with dev:  dev,sqlite
+spring:
+  cloud:
+    config:
+      enabled: false
+    kubernetes:
+      enabled: false
+    bus:
+      enabled: false
+    vault:
+      enabled: false

@@ -1,0 +1,8 @@
+# Local development: tokens are minted by POST /dev/token, no Microsoft Entra ID needed.
+# NEVER enable this profile in a shared or production environment.
+dev:
+  jwt-secret: ${DEV_JWT_SECRET:payroll-dev-secret-key-0123456789-abcdef}
+
+app:
+  cors:
+    allowed-origins: ${PORTAL_ORIGIN:http://localhost:5173,http://localhost:3000,http://localhost:5500}

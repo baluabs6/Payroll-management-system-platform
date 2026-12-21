@@ -1,0 +1,10 @@
+# Local development without Microsoft Entra ID: HS256 tokens from the gateway's /dev/token endpoint.
+# NEVER use this profile in a shared or production environment.
+dev:
+  jwt-secret: ${DEV_JWT_SECRET:payroll-dev-secret-key-0123456789-abcdef}
+
+app:
+  docs-public: true
+
+payroll:
+  maker-checker: false   # one person can try the whole flow; set true to test approvals with two users

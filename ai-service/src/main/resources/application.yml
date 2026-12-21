@@ -1,0 +1,56 @@
+server:
+  port: 8084
+
+spring:
+  application:
+    name: ai-service
+  config:
+    import:
+      - "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
+      - "optional:vault://"
+  ai:
+    azure:
+      openai:
+        api-key: ${AZURE_OPENAI_API_KEY:changeme}
+        endpoint: ${AZURE_OPENAI_ENDPOINT:https://your-resource.openai.azure.com/}
+        chat:
+          options:
+            deployment-name: ${AZURE_OPENAI_DEPLOYMENT:gpt-4o}
+            temperature: 0.2
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+  cloud:
+    vault:
+      enabled: ${VAULT_ENABLED:false}
+      uri: ${VAULT_URI:http://localhost:8200}
+      authentication: KUBERNETES
+      kubernetes:
+        role: ai-service
+      kv:
+        enabled: true
+        backend: secret
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: https://login.microsoftonline.com/${AZURE_TENANT_ID:your-tenant-id}/v2.0
+
+payroll:
+  ai:
+    # llm = Spring AI with Azure OpenAI; rules = deterministic offline answers (no AI credentials needed)
+    mode: ${PAYROLL_AI_MODE:llm}
+    policy-location: classpath:policies/
+
+clients:
+  payroll-service:
+    url: ${PAYROLL_SERVICE_URL:http://localhost:8082}
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  endpoints:
+    web:
+      exposure:
+        include: health,info,busrefresh

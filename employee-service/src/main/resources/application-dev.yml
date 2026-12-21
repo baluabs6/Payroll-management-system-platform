@@ -1,0 +1,13 @@
+# Local development without Microsoft Entra ID and without managing keys. NEVER use in a shared environment.
+dev:
+  jwt-secret: ${DEV_JWT_SECRET:payroll-dev-secret-key-0123456789-abcdef}
+
+app:
+  docs-public: true
+
+employee:
+  maker-checker: false
+  crypto:
+    keys:
+      # public demo key: only for the dev profile
+      v1: ${EMPLOYEE_FIELD_KEY:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=}

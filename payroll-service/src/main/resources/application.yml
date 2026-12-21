@@ -1,0 +1,94 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: payroll-service
+  config:
+    import:
+      - "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
+      - "optional:vault://"
+  datasource:
+    # Azure Database for PostgreSQL (Flexible Server) in cloud; credentials come from Vault in non-local profiles
+    url: ${POSTGRES_URL:jdbc:postgresql://localhost:5432/payroll}
+    username: ${POSTGRES_USER:payroll}
+    password: ${POSTGRES_PASSWORD:payroll}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      ssl:
+        enabled: ${REDIS_SSL:false}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connect-timeout: 3000
+            read-timeout: 30000
+    vault:
+      enabled: ${VAULT_ENABLED:false}
+      uri: ${VAULT_URI:http://localhost:8200}
+      authentication: KUBERNETES
+      kubernetes:
+        role: payroll-service
+      kv:
+        enabled: true
+        backend: secret
+    stream:
+      bindings:
+        payslipGenerated-out-0:
+          destination: payroll.payslip.generated
+          content-type: application/json
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: https://login.microsoftonline.com/${AZURE_TENANT_ID:your-tenant-id}/v2.0
+
+clients:
+  employee-service:
+    url: ${EMPLOYEE_SERVICE_URL:http://localhost:8081}
+
+# Business policy. Safe defaults: approval and maker-checker on. Rebound live by /actuator/busrefresh.
+payroll:
+  approval-required: true
+  maker-checker: true
+  company: ${PAYROLL_COMPANY:Acme Pvt Ltd}
+  debit-account: ${PAYROLL_DEBIT_ACCOUNT:0000000000}
+  portal-url: ${PORTAL_URL:http://localhost:5173}
+  retention-years: 7
+  async-threshold: 500
+  features:
+    loans: true
+    adjustments: true
+    leave: true
+    attendance: true
+    reports: true
+    tax-declarations: true
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  endpoints:
+    web:
+      exposure:
+        include: health,info,busrefresh,prometheus,metrics
+  metrics:
+    tags:
+      application: payroll-service
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

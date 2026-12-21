@@ -1,0 +1,43 @@
+server:
+  port: 8888
+
+spring:
+  application:
+    name: config-server
+  profiles:
+    # "native" serves the files under src/main/resources/config (works out of the box locally).
+    # Use CONFIG_PROFILE=git in real environments to serve a Git repository instead.
+    active: ${CONFIG_PROFILE:native}
+  cloud:
+    config:
+      server:
+        native:
+          search-locations: classpath:/config/
+    bus:
+      enabled: true
+  kafka:
+    # Azure Event Hubs exposes a Kafka-compatible endpoint; locally this points to docker-compose Kafka
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  endpoints:
+    web:
+      exposure:
+        include: health,info,busrefresh,busenv
+
+---
+spring:
+  config:
+    activate:
+      on-profile: git
+  cloud:
+    config:
+      server:
+        git:
+          uri: ${CONFIG_GIT_URI}
+          default-label: main
+          clone-on-start: true

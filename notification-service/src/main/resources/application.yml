@@ -1,0 +1,44 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: notification-service
+  config:
+    import: "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+  cloud:
+    function:
+      # busConsumer is Spring Cloud Bus' own function; it must stay listed or /busrefresh stops reaching this service
+      definition: payslipGenerated;busConsumer
+    stream:
+      bindings:
+        payslipGenerated-in-0:
+          destination: payroll.payslip.generated
+          group: notification-service
+          content-type: application/json
+          consumer:
+            max-attempts: 3
+            back-off-initial-interval: 1000
+            back-off-multiplier: 2.0
+
+notification:
+  mail:
+    enabled: ${MAIL_ENABLED:false}
+    from: ${MAIL_FROM:payroll@example.com}
+  portal-url: ${PORTAL_URL:http://localhost:5173}
+  # Signed webhooks (HMAC-SHA256 in X-Signature). Example:
+  # webhooks:
+  #   - url: https://erp.example.com/hooks/payroll
+  #     secret: change-me
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  endpoints:
+    web:
+      exposure:
+        include: health,info,busrefresh

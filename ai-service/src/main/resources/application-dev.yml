@@ -1,0 +1,7 @@
+# Local development: no Entra ID, no AI credentials. NEVER use this profile in a shared environment.
+dev:
+  jwt-secret: ${DEV_JWT_SECRET:payroll-dev-secret-key-0123456789-abcdef}
+
+payroll:
+  ai:
+    mode: ${PAYROLL_AI_MODE:rules}

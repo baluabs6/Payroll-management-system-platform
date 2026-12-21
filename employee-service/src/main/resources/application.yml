@@ -1,0 +1,56 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: employee-service
+  config:
+    import:
+      - "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
+      - "optional:vault://"
+  data:
+    mongodb:
+      # Azure Cosmos DB for MongoDB API in cloud; local MongoDB in docker-compose
+      uri: ${MONGODB_URI:mongodb://localhost:27017/payroll_employees}
+      auto-index-creation: true # creates the unique index on employeeCode
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+  cloud:
+    vault:
+      enabled: ${VAULT_ENABLED:false}
+      uri: ${VAULT_URI:http://localhost:8200}
+      authentication: KUBERNETES
+      kubernetes:
+        role: employee-service
+      kv:
+        enabled: true
+        backend: secret
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: https://login.microsoftonline.com/${AZURE_TENANT_ID:your-tenant-id}/v2.0
+
+employee:
+  # CTC and bank changes need a second HR admin. The dev profile turns this off for one-person testing.
+  maker-checker: true
+  crypto:
+    active: ${EMPLOYEE_FIELD_KEY_VERSION:v1}
+    keys:
+      # Base64 of 32 random bytes (openssl rand -base64 32). Required: the service refuses to start without it.
+      # Keep older versions listed until POST /api/employees/crypto/rotate has re-encrypted everything.
+      v1: ${EMPLOYEE_FIELD_KEY}
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  endpoints:
+    web:
+      exposure:
+        include: health,info,busrefresh
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

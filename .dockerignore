@@ -1,0 +1,7 @@
+**/target
+.git
+.github
+*.md
+payroll-ui/node_modules
+payroll-ui/dist
+**/node_modules

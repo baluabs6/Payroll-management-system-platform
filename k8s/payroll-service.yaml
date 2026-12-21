@@ -1,0 +1,99 @@
+# Example Kubernetes (AKS) manifest for payroll-service. Copy and adapt per service.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: payroll-service
+  namespace: payroll
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: payroll-service-reader
+  namespace: payroll
+rules:
+  # Required by Spring Cloud Kubernetes (ConfigMap/Secret reload + service discovery)
+  - apiGroups: [""]
+    resources: ["configmaps", "secrets", "services", "endpoints", "pods"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: payroll-service-reader-binding
+  namespace: payroll
+subjects:
+  - kind: ServiceAccount
+    name: payroll-service
+    namespace: payroll
+roleRef:
+  kind: Role
+  name: payroll-service-reader
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payroll-service
+  namespace: payroll
+spec:
+  replicas: 3
+  selector:
+    matchLabels: { app: payroll-service }
+  template:
+    metadata:
+      labels: { app: payroll-service }
+    spec:
+      serviceAccountName: payroll-service
+      containers:
+        - name: payroll-service
+          image: <your-acr>.azurecr.io/payroll-service:1.0.0
+          ports: [{ containerPort: 8082 }]
+          env:
+            - { name: SERVER_PORT, value: "8082" }
+            - { name: SPRING_PROFILES_ACTIVE, value: "azure" }
+            - { name: VAULT_ENABLED, value: "true" }
+            - { name: VAULT_URI, value: "http://vault.vault:8200" }
+            - { name: CONFIG_SERVER_URL, value: "http://config-server:8888" }
+            - { name: KAFKA_BOOTSTRAP_SERVERS, value: "<namespace>.servicebus.windows.net:9093" }
+            - { name: EMPLOYEE_SERVICE_URL, value: "http://employee-service:8081" }
+            - { name: AZURE_TENANT_ID, value: "<tenant-id>" }
+            # Connection strings and passwords come from Vault or a Kubernetes Secret, never from the manifest
+            - name: SPRING_KAFKA_PROPERTIES_SASL_JAAS_CONFIG
+              valueFrom: { secretKeyRef: { name: payroll-secrets, key: eventhubs-jaas-config } }
+            - name: SPRING_CLOUD_STREAM_KAFKA_BINDER_CONFIGURATION_SASL_JAAS_CONFIG
+              valueFrom: { secretKeyRef: { name: payroll-secrets, key: eventhubs-jaas-config } }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: payroll-secrets, key: postgres-password } }
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8082 }
+            initialDelaySeconds: 20
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8082 }
+            initialDelaySeconds: 40
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { cpu: "1", memory: 1Gi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payroll-service
+  namespace: payroll
+spec:
+  selector: { app: payroll-service }
+  ports:
+    - port: 8082
+      targetPort: 8082
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: payroll-service
+  namespace: payroll
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels: { app: payroll-service }

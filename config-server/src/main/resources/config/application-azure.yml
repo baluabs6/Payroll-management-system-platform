@@ -1,0 +1,22 @@
+# Served to every client that runs with SPRING_PROFILES_ACTIVE=azure (AKS).
+# Azure Event Hubs Kafka endpoint: set KAFKA_BOOTSTRAP_SERVERS=<namespace>.servicebus.windows.net:9093.
+# The SASL JAAS string holds the connection string, so it is NOT stored here: inject it as the environment
+# variables SPRING_KAFKA_PROPERTIES_SASL_JAAS_CONFIG and
+# SPRING_CLOUD_STREAM_KAFKA_BINDER_CONFIGURATION_SASL_JAAS_CONFIG from Vault or a Kubernetes Secret
+# (value: org.apache.kafka.common.security.plain.PlainLoginModule required username="$ConnectionString" password="<connection string>";)
+spring:
+  kafka:
+    properties:
+      security.protocol: SASL_SSL
+      sasl.mechanism: PLAIN
+  cloud:
+    stream:
+      kafka:
+        binder:
+          configuration:
+            security.protocol: SASL_SSL
+            sasl.mechanism: PLAIN
+  data:
+    redis:
+      ssl:
+        enabled: true

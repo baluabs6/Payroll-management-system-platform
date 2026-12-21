@@ -1,0 +1,161 @@
+# Three ways to run (see README):
+#   docker compose up -d                       infrastructure only; start the services from your IDE or with scripts/dev-backend.sh
+#   docker compose --profile backend up -d --build   infrastructure + all backend services (no UI). API on http://localhost:8080
+#   docker compose --profile ui up -d --build        everything above + the React UI on http://localhost:3000
+# The service containers use the "dev" Spring profile: demo users, no Microsoft Entra ID, no AI key needed.
+# Development only. Do not expose these containers to a network you do not trust.
+x-dev-service: &dev-service
+  restart: unless-stopped
+  environment: &dev-env
+    SPRING_PROFILES_ACTIVE: dev
+    SPRING_CLOUD_CONFIG_ENABLED: "false"
+    SPRING_CLOUD_KUBERNETES_ENABLED: "false"
+    KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+  depends_on: &dev-deps
+    postgres: { condition: service_healthy }
+    mongodb: { condition: service_healthy }
+    kafka: { condition: service_healthy }
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: payroll
+      POSTGRES_USER: payroll
+      POSTGRES_PASSWORD: payroll
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U payroll -d payroll"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  mongodb:
+    image: mongo:7
+    ports: ["27017:27017"]
+    volumes: [mongodata:/data/db]
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval 'db.runCommand({ping:1}).ok' | grep -q 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    image: redis:7
+    ports: ["6379:6379"]
+
+  kafka:
+    image: apache/kafka:3.8.0
+    ports: ["9092:9092"]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      # PLAINTEXT = for your machine (localhost:9092); INTERNAL = for other containers (kafka:19092)
+      KAFKA_LISTENERS: PLAINTEXT://:9092,INTERNAL://:19092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092,INTERNAL://kafka:19092
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,INTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
+  vault:
+    image: hashicorp/vault:1.17
+    cap_add: [IPC_LOCK]
+    environment:
+      VAULT_DEV_ROOT_TOKEN_ID: dev-root-token
+    ports: ["8200:8200"]
+
+  # ---- backend services (profiles: backend, ui) ----------------------------------------------------------
+  employee-service:
+    <<: *dev-service
+    profiles: [backend, ui]
+    build: { context: ., args: { MODULE: employee-service } }
+    ports: ["8081:8081"]
+    environment:
+      <<: *dev-env
+      MONGODB_URI: mongodb://mongodb:27017/payroll_employees
+
+  payroll-service:
+    <<: *dev-service
+    profiles: [backend, ui]
+    build: { context: ., args: { MODULE: payroll-service } }
+    ports: ["8082:8082"]
+    environment:
+      <<: *dev-env
+      POSTGRES_URL: jdbc:postgresql://postgres:5432/payroll
+      REDIS_HOST: redis
+      EMPLOYEE_SERVICE_URL: http://employee-service:8081
+      PORTAL_URL: http://localhost:3000
+    depends_on:
+      <<: *dev-deps
+      redis: { condition: service_started }
+      employee-service: { condition: service_started }
+
+  notification-service:
+    <<: *dev-service
+    profiles: [backend, ui]
+    build: { context: ., args: { MODULE: notification-service } }
+    ports: ["8083:8083"]
+    environment:
+      <<: *dev-env
+      PORTAL_URL: http://localhost:3000
+      # Set MAIL_ENABLED=true to send e-mail through Mailpit (inbox at http://localhost:8025)
+      MAIL_ENABLED: ${MAIL_ENABLED:-false}
+      SPRING_MAIL_HOST: mailpit
+      SPRING_MAIL_PORT: "1025"
+
+  ai-service:
+    <<: *dev-service
+    profiles: [backend, ui]
+    build: { context: ., args: { MODULE: ai-service } }
+    ports: ["8084:8084"]
+    environment:
+      <<: *dev-env
+      PAYROLL_SERVICE_URL: http://payroll-service:8082
+      # rules = deterministic answers, no AI key. llm = Azure OpenAI (set AZURE_OPENAI_* too)
+      PAYROLL_AI_MODE: ${PAYROLL_AI_MODE:-rules}
+      AZURE_OPENAI_API_KEY: ${AZURE_OPENAI_API_KEY:-changeme}
+      AZURE_OPENAI_ENDPOINT: ${AZURE_OPENAI_ENDPOINT:-https://your-resource.openai.azure.com/}
+
+  api-gateway:
+    <<: *dev-service
+    profiles: [backend, ui]
+    build: { context: ., args: { MODULE: api-gateway } }
+    ports: ["8080:8080"]
+    environment:
+      <<: *dev-env
+      EMPLOYEE_SERVICE_URL: http://employee-service:8081
+      PAYROLL_SERVICE_URL: http://payroll-service:8082
+      AI_SERVICE_URL: http://ai-service:8084
+      PORTAL_ORIGIN: http://localhost:3000,http://localhost:5173
+    depends_on:
+      <<: *dev-deps
+      payroll-service: { condition: service_started }
+
+  # ---- React UI (profile: ui) ---------------------------------------------------------------------------
+  payroll-ui:
+    profiles: [ui]
+    build:
+      context: ./payroll-ui
+      args:
+        # the browser calls the gateway directly, so this is the address as seen from your machine
+        VITE_API_URL: http://localhost:8080
+    ports: ["3000:8080"]
+    depends_on: [api-gateway]
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["8025:8025", "1025:1025"]
+
+volumes:
+  pgdata:
+  mongodata:

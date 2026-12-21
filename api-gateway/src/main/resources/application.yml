@@ -1,0 +1,50 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  config:
+    import: "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Microsoft Entra ID (Azure AD) issuer
+          issuer-uri: https://login.microsoftonline.com/${AZURE_TENANT_ID:your-tenant-id}/v2.0
+  cloud:
+    gateway:
+      routes:
+        - id: employee-service
+          uri: ${EMPLOYEE_SERVICE_URL:http://localhost:8081}
+          predicates:
+            - Path=/api/employees/**
+        - id: payroll-service
+          uri: ${PAYROLL_SERVICE_URL:http://localhost:8082}
+          predicates:
+            - Path=/api/payroll/**
+        - id: ai-service
+          uri: ${AI_SERVICE_URL:http://localhost:8084}
+          predicates:
+            - Path=/api/ai/**
+
+app:
+  cors:
+    # comma-separated browser origins allowed to call the API
+    allowed-origins: ${PORTAL_ORIGIN:http://localhost:5173,http://localhost:3000,http://localhost:5500}
+
+gateway:
+  rate-limit:
+    ai-per-minute: ${AI_RATE_LIMIT_PER_MINUTE:20}   # per user; 0 disables
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  endpoints:
+    web:
+      exposure:
+        include: health,info,busrefresh
