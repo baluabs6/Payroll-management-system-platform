@@ -31,20 +31,20 @@ A cloud-native, microservices-based **payroll platform** built with Java 21, Spr
 | **Pay calculation** | Salary structures (DEFAULT, EXECUTIVE, CONSULTANT); proration by paid days (joiners, leavers, loss of pay); overtime at 2x hourly basic; PF with cap; ESI; state professional tax (TS, KA, MH, default 200); gratuity accrual; bonus, arrears, reimbursements, recoveries. |
 | **Income tax (TDS)** | Projects the full financial year from year-to-date figures and spreads the remaining tax over the remaining months. Old and new regime, new-regime marginal relief and surcharge, investment declarations (80C, 80D, home-loan interest, NPS, HRA/rent). Regime simulator compares both. |
 | **Payroll run** | Dry-run preview; synchronous or background run; DRAFT payslips, then **approval** (maker-checker), then **lock**. A partial unique index stops a second live payslip for the same employee and period. Revise (new revision, old kept) or reverse a payslip. Full and final settlement. |
-| **Events** | Payslip events go through a **transactional outbox** to Kafka (at-least-once). See [docs/events.md](docs/events.md). |
+| **Events** | Payslip events go through a **transactional outbox** to Kafka (at-least-once).|
 | **Employees** | Search, paging, CSV import and export, status (active, on notice, exited), effective-dated salary history, **maker-checker** for pay and bank changes, **bank account numbers encrypted** (AES-256-GCM, key versions, rotation), personal-data export and anonymisation, pay benchmarks by designation (groups under 3 hidden). |
 | **Ledger** | Adjustments (reimbursement, bonus, arrears, recovery), loans and advances with EMI, attendance (loss-of-pay days, overtime hours, CSV import), leave requests and decisions. |
 | **Payments and reports** | NEFT bank file (CSV-injection safe), payment status and reconciliation, payroll register, PF ECR, TDS report, GL journal, cost-centre cost, liabilities, variance versus last period, risk flags. |
 | **Notifications** | E-mail (SMTP) and HMAC-signed webhooks on approval, revision and reversal. |
 | **Assistant** | Explains a payslip and compares months, answers policy questions from your policy files, and reviews variance flags for admins. **Works with no AI key** (`rules` mode: calculated answers). With `llm` mode it uses Azure OpenAI, with a what-if tool that calls the payroll calculator so the model never does tax arithmetic. Names, e-mail and bank data never reach the model. |
 | **Operations** | Audit log (payroll and employee), data-retention anonymisation, Prometheus metrics, OpenAPI docs, AI rate limiting at the gateway. |
-| **UI** | React app with one screen per task, role-aware menu, light and dark themes. See [section 2](#2-using-the-ui). |
+| **UI** | React app with one screen per task, role-aware menu, light and dark themes. |
 
 ---
 
 ## 2. Using the UI
 
-The React app in `payroll-ui/` calls the Spring Cloud Gateway directly from the browser. There is no proxy: access is controlled by the gateway's CORS list (`PORTAL_ORIGIN`). Set the gateway address with `VITE_API_URL` (see `payroll-ui/.env.example`).
+The React app in calls the Spring Cloud Gateway directly from the browser. There is no proxy: access is controlled by the gateway's CORS list (`PORTAL_ORIGIN`). Set the gateway address with `VITE_API_URL` (see `payroll-ui/.env.example`).
 
 Sign-in uses the demo users of the backend `dev` profile. Microsoft Entra ID sign-in is not built into this UI yet.
 
